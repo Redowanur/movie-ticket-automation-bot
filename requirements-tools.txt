@@ -1,0 +1,2 @@
+# Only for tools/login.py and tools/open_checkout.py (run on your own computer, not the server)
+playwright>=1.55,<2

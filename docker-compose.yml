@@ -1,0 +1,57 @@
+services:
+  bot:
+    build: .
+    container_name: doomsday-bot
+    init: true
+    restart: unless-stopped
+    env_file: .env
+    # Run as your host user so you can copy a fresh state/.session.json in
+    # without sudo. Set PUID/PGID in .env (`id -u`, `id -g`); default 1000.
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      TZ: Asia/Dhaka
+      DB_PATH: /app/state/bot.db
+      SESSION_FILE: /app/state/.session.json
+      AUTO_OPEN_CHECKOUT: "false"   # no display on a server; pay from your own device
+    volumes:
+      - ./state:/app/state
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  web:
+    build: ./web
+    container_name: doomsday-admin
+    init: true
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    # Admin credentials come from .env. Bound to localhost by default: reach it
+    # through an SSH tunnel (ssh -L 3000:localhost:3000 server) or put a TLS
+    # reverse proxy in front and set COOKIE_SECURE=true.
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3000}:3000"
+    environment:
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?set ADMIN_USERNAME in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      STATE_DIR: /app/state
+    volumes:
+      - ./state:/app/state
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
